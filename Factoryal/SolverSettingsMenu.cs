@@ -17,6 +17,9 @@ internal static class SolverSettingsMenu
             Console.WriteLine(
                 $"7. Allow settings to be expanded when otherwise they would give no results: {
                     (settings.AllowSettingExpansionWhenZeroResults ? "Yes" : "No")}");
+            Console.WriteLine(
+                $"8. Allow Recursive Additive Decomposition (e.g. 11 = (6+5)): {
+                    (settings.AllowSettingExpansionWhenZeroResults ? "Yes" : "No")}");
             Console.WriteLine("0. Back to main menu");
 
             Console.Write("\nSelect option to change: ");
@@ -49,6 +52,9 @@ internal static class SolverSettingsMenu
                     break;
                 case ConsoleKey.D7:
                     settings.AllowSettingExpansionWhenZeroResults = !settings.AllowSettingExpansionWhenZeroResults;
+                    break;
+                case ConsoleKey.D8:
+                    settings.EnableRecursiveAdditiveDecomposition = !settings.EnableRecursiveAdditiveDecomposition;
                     break;
             }
         }

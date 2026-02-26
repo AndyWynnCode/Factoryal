@@ -27,6 +27,7 @@ internal class SolverSettings
     public bool EnableReuseBias { get; set; } = true; // whether to weight repeated leaves
     public bool ShowVariance { get; set; } = true; // include variance in score display
     public bool AllowSettingExpansionWhenZeroResults { get; set; } = true;
+    public bool EnableRecursiveAdditiveDecomposition { get; set; } = true; // whether to try and decompose factors into simple additions (e.g. 11 = (6+5))
 
     public int[] Offsets { get; private set; } = [];
 

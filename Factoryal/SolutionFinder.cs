@@ -2,13 +2,39 @@
 
 internal class SolutionFinder
 {
-    private SolverSettings Settings;
+    private readonly SolverSettings Settings;
     private int FirstSolutionDepth = -1;
 
     public SolutionFinder(SolverSettings settings)
-        => Settings = settings;
+    {
+        Settings = settings;
+        if (Settings.EnableRecursiveAdditiveDecomposition)
+            BuildAdditiveLookup();
+        else
+            AdditiveLookup = [];
+    }
 
     private readonly Dictionary<int, List<Node>> Memo = new();
+    private Dictionary<int, List<(int a, int b)>> AdditiveLookup = null!;
+
+    private void BuildAdditiveLookup()
+    {
+        AdditiveLookup = new Dictionary<int, List<(int a, int b)>>();
+
+        for (var x = 1; x <= Settings.MaxFactor; x++)
+        for (var y = x; y <= Settings.MaxFactor; y++) // avoid duplicates
+        {
+            var sum = x + y;
+
+            if (!AdditiveLookup.TryGetValue(sum, out var list))
+            {
+                list = [];
+                AdditiveLookup[sum] = list;
+            }
+
+            list.Add((x, y));
+        }
+    }
 
     public List<Solution> FindBest(int target)
     {
@@ -64,53 +90,100 @@ internal class SolutionFinder
     private IEnumerable<Node> BuildRoot(Node main, int offset)
     {
         if (offset == 0)
-            yield return main;
+        {
+            if (main.Leaves.All(v => v <= Settings.MaxFactor))
+                yield return main;
+            yield break;
+        }
 
         var k = Math.Abs(offset);
 
-        foreach (var off in Decompose(k, 0,Settings.MaxDepth))
+        foreach (var off in Decompose(k, 0, Settings.MaxDepth))
         {
-            yield return offset > 0
-                ? new Sub(main, off)
-                : new Add(main, off);
+            if (!off.Leaves.All(v => v <= Settings.MaxFactor))
+                continue;
+
+            if (offset > 0)
+            {
+                var candidate = new Sub(main, off);
+                if (candidate.Leaves.All(v => v <= Settings.MaxFactor))
+                    yield return candidate;
+            }
+            else
+            {
+                var candidate = new Add(main, off);
+                if (candidate.Leaves.All(v => v <= Settings.MaxFactor))
+                    yield return candidate;
+            }
         }
     }
 
     private IEnumerable<Node> Decompose(int n, int depth, int maxDepth)
+{
+    if (depth > maxDepth)
+        yield break;
+
+    if (Memo.TryGetValue(n, out var cached))
     {
-        if (depth > maxDepth)
-            yield break;
+        foreach (var x in cached)
+            yield return x;
+        yield break;
+    }
 
-        if (Memo.TryGetValue(n, out var cached))
-        {
-            foreach (var x in cached)
-                yield return x;
-            yield break;
-        }
+    var results = new List<Node>();
 
-        var results = new List<Node>();
+    if (n <= Settings.MaxFactor)
+        results.Add(new Leaf(n));
+    else
+    {
+        for (var i = 2; i <= n / 2; i++)
+        {
+            var j = n / i;
+            if (i * j != n) 
+                continue; // skip non-factors
 
-        if (n <= Settings.MaxFactor)
-        {
-            results.Add(new Leaf(n));
-        }
-        else
-        {
-            for (var i = 2; i * i <= n; i++)
+            if (i > Settings.MaxFactor && j > Settings.MaxFactor)
+                continue;
+            
+            foreach (var a in Decompose(i, depth + 1, maxDepth))
+            foreach (var b in Decompose(j, depth + 1, maxDepth))
             {
-                if (n % i != 0)
-                    continue;
-
-                foreach (var a in Decompose(i, depth + 1, maxDepth))
-                    results.AddRange(Decompose(n / i, depth + 1, maxDepth).Select(b => new Mul(a, b)));
+                if (a.Leaves.All(v => v <= Settings.MaxFactor) &&
+                    b.Leaves.All(v => v <= Settings.MaxFactor))
+                {
+                    results.Add(new Mul(a, b));
+                }
             }
         }
 
-        Memo[n] = results;
+        if (AdditiveLookup.TryGetValue(n, out var pairs))
+        {
+            foreach (var (aVal, bVal) in pairs)
+            {
+                if (aVal > Settings.MaxFactor || bVal > Settings.MaxFactor)
+                    continue;
 
-        foreach (var r in results)
-            yield return r;
+                foreach (var aNode in Decompose(aVal, depth + 1, maxDepth))
+                foreach (var bNode in Decompose(bVal, depth + 1, maxDepth))
+                {
+                    if (aNode.Leaves.All(v => v <= Settings.MaxFactor) &&
+                        bNode.Leaves.All(v => v <= Settings.MaxFactor))
+                    {
+                        results.Add(new Add(aNode, bNode));
+                    }
+                }
+            }
+        }
+
+        if (results.Count == 0)
+            results.Add(new Leaf(n));
     }
+
+    Memo[n] = results;
+
+    foreach (var r in results)
+        yield return r;
+}
 
     private static double Score(Solution s)
     {
