@@ -30,12 +30,11 @@ internal static class Program
             if (!int.TryParse(input, out var target))
                 continue;
 
-            var best = FindBest(target);
-
-            var pageSize = TopK;
             var finder = new SolutionFinder(Settings);
             
+            var sw = Stopwatch.StartNew();
             var best = finder.FindBest(target);
+            sw.Stop();
             
             var page = 0;
             var pageCount = (int)Math.Ceiling(best.Count / (double)Settings.ResultsPerPage);
@@ -44,7 +43,7 @@ internal static class Program
             {
                 Console.Clear();
                 Console.WriteLine($"Target: {target}\n");
-                Console.WriteLine($"{best.Count} solutions found. Page {page + 1} / {pageCount}\n");
+                Console.WriteLine($"{best.Count} solutions found in {sw.Elapsed}. Page {page + 1} / {pageCount}\n");
 
                 var start = page * Settings.ResultsPerPage;
 
